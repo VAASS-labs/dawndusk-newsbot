@@ -34,6 +34,7 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           BRAND_NAME: ${{ vars.BRAND_NAME }}
           HANDLE: ${{ vars.HANDLE }}
           HASHTAGS: ${{ vars.HASHTAGS }}
