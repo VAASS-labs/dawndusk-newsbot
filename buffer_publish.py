@@ -115,21 +115,25 @@ def schedule_brief(image_path, reel_path, fb_caption, ig_caption, reel_caption, 
     ch = pick_channels(get_channels(org))
     if not ch:
         raise RuntimeError("No Facebook/Instagram channel found in Buffer")
-    files = [image_path] + ([reel_path] if reel_path else [])
+    # Reels only by default (set POST_IMAGE=1 to also post the still image).
+    want_image = os.getenv("POST_IMAGE", "0") == "1" or not reel_path
+    files = ([image_path] if want_image else []) + ([reel_path] if reel_path else [])
     urls = host_media(files)
-    img_id = upload(urls[image_path], org)
+    img_id = upload(urls[image_path], org) if want_image else None
     vid_id = upload(urls[reel_path], org) if reel_path else None
     done = []
     jobs = []
     if "facebook" in ch:
-        jobs.append(("Facebook post", ch["facebook"], fb_caption, "image", img_id, "{facebook: {type: post}}"))
+        if img_id:
+            jobs.append(("Facebook post", ch["facebook"], fb_caption, "image", img_id, "{facebook: {type: post}}"))
         if vid_id:
-            jobs.append(("Facebook Reel", ch["facebook"], reel_caption, "video", vid_id, "{facebook: {type: reel}}"))
+            jobs.append(("Facebook Reel", ch["facebook"], fb_caption, "video", vid_id, "{facebook: {type: reel}}"))
     if "instagram" in ch:
-        jobs.append(("Instagram post", ch["instagram"], ig_caption, "image", img_id,
-                     "{instagram: {type: post, shouldShareToFeed: true}}"))
+        if img_id:
+            jobs.append(("Instagram post", ch["instagram"], ig_caption, "image", img_id,
+                         "{instagram: {type: post, shouldShareToFeed: true}}"))
         if vid_id:
-            jobs.append(("Instagram Reel", ch["instagram"], reel_caption, "video", vid_id,
+            jobs.append(("Instagram Reel", ch["instagram"], ig_caption, "video", vid_id,
                          "{instagram: {type: reel, shouldShareToFeed: true}}"))
     for label, cid, text, kind, aid, meta in jobs:
         try:
