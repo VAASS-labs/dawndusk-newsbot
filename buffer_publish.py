@@ -16,7 +16,11 @@ UPLOADS = "https://uploads.buffer.com/uploads/url"
 
 
 def _headers():
-    return {"Authorization": f"Bearer {os.environ['BUFFER_API_KEY']}", "Content-Type": "application/json"}
+    key = os.environ["BUFFER_API_KEY"].strip()
+    bad = sorted({hex(ord(c)) for c in key if ord(c) > 127})
+    if bad:
+        raise RuntimeError(f"BUFFER_API_KEY secret is not a valid key: {len(key)} chars, non-ASCII codepoints {bad[:5]}. Re-copy the real key from Buffer.")
+    return {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
 
 
 def gql(query):
