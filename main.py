@@ -94,22 +94,44 @@ def main():
         single_card(stories, slot, slot_label, date_label, brand, handle, next_time).save(slides[0], "JPEG", quality=92)
     open(os.path.join(out, f"{stamp}_facebook.txt"), "w", encoding="utf-8").write(facebook)
     open(os.path.join(out, f"{stamp}_instagram.txt"), "w", encoding="utf-8").write(instagram)
-    print(f"[ok] {len(slides)} image(s) and captions saved to output/{stamp}*")
+    reel = None
+    if os.getenv("MAKE_REEL", "1") == "1":
+        from make_reel import build
+        from make_card import THEMES
+        try:
+            reel = build(slides[0], os.path.join(out, f"{stamp}_reel.mp4"), slot_label,
+                         THEMES.get(slot, THEMES["morning"])["accent"])
+        except Exception as exc:
+            print(f"[warn] reel not made: {exc}")
+    print(f"[ok] {len(slides)} image(s), {'1 reel, ' if reel else ''}captions saved to output/{stamp}*")
 
     if args.dry_run:
         print("[dry-run] Nothing was posted.")
         return
 
-    if args.wait:
-        delay = (target - datetime.now(tz)).total_seconds()
-        if 0 < delay < 3600:
-            print(f"[wait] Posting at {target.strftime('%H:%M')} ({int(delay)} s from now)")
-            time.sleep(delay)
-
-    from publish import post_facebook, post_instagram
-    urls = post_facebook(slides, facebook)
-    if os.getenv("IG_USER_ID"):
-        post_instagram(urls, instagram)
+    if os.getenv("BUFFER_API_KEY"):  # Buffer: schedule for the exact time, no waiting needed
+        from buffer_publish import schedule_brief
+        reel_cap = (f"{slot_label}: top 5 world stories in 15 seconds. Follow {handle} for 4 updates a day. "
+                    f"{hashtags}")
+        schedule_brief(slides[0], reel, facebook, instagram, reel_cap, target)
+    else:
+        if args.wait:
+            delay = (target - datetime.now(tz)).total_seconds()
+            if 0 < delay < 3600:
+                print(f"[wait] Posting at {target.strftime('%H:%M')} ({int(delay)} s from now)")
+                time.sleep(delay)
+        from publish import post_facebook, post_instagram
+        urls = post_facebook(slides, facebook)
+        if os.getenv("IG_USER_ID"):
+            post_instagram(urls, instagram)
+        if reel:
+            from publish import post_facebook_reel, post_instagram_reel
+            try:
+                video_url = post_facebook_reel(reel, facebook)
+                if os.getenv("IG_USER_ID") and video_url:
+                    post_instagram_reel(video_url, instagram)
+            except Exception as exc:
+                print(f"[warn] reel not posted: {exc}")
 
     history = (history + [sorted(s["kw"]) for s in stories])[-90:]  # remember ~6 days
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
