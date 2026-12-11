@@ -1,0 +1,57 @@
+name: Post world news
+
+# GitHub starts scheduled jobs a few minutes late, so each job starts about
+# 12 minutes early, prepares the post, then waits and posts at the exact time.
+on:
+  schedule:
+    - cron: "18 0 * * *"    # starts 05:48 IST -> posts  6:00 AM  (Sunrise Brief)
+    - cron: "18 5 * * *"    # starts 10:48 IST -> posts 11:00 AM  (Morning Brief)
+    - cron: "18 12 * * *"   # starts 17:48 IST -> posts  6:00 PM  (Evening Brief)
+    - cron: "16 18 * * *"   # starts 23:46 IST -> posts 11:58 PM  (Night Brief)
+  workflow_dispatch:        # "Run workflow" button: posts right away
+
+permissions:
+  contents: write           # saves the list of already-posted stories
+
+concurrency:
+  group: newsbot
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Build and post
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          BRAND_NAME: ${{ vars.BRAND_NAME }}
+          HANDLE: ${{ vars.HANDLE }}
+          HASHTAGS: ${{ vars.HASHTAGS }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python main.py --wait
+          else
+            python main.py
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: post-${{ github.run_id }}
+          path: output/
+      - name: Remember posted stories
+        run: |
+          git config user.name "newsbot"
+          git config user.email "newsbot@users.noreply.github.com"
+          git add state/posted.json
+          git commit -m "Update posted stories" || echo "nothing to commit"
+          git push
