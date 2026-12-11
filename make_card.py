@@ -283,5 +283,6 @@ def single_card(stories, slot, slot_label, date_label, brand, handle, next_time)
     nf = font(F_BOLD, 26)
     d.text((W - PAD - d.textlength(nt, font=nf), H - 78), nt, font=nf, fill=theme["accent"])
     if any(s.get("photo_credit") for s in stories[:5]):
-        d.text((PAD, H - 36), "Representative images from Pexels", font=font(F_REG, 17), fill=MUTED)
+        src = "Pixabay" if any("Pixabay" in (x.get("photo_credit") or "") for x in stories[:5]) else "Pexels"
+        d.text((PAD, H - 36), f"Representative images from {src}", font=font(F_REG, 17), fill=MUTED)
     return img
