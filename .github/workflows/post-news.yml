@@ -1,13 +1,14 @@
 name: Post world news
 
-# GitHub starts scheduled jobs a few minutes late, so each job starts about
-# 12 minutes early, prepares the post, then waits and posts at the exact time.
+# GitHub's timers can be skipped or delayed, so the job starts every 15 minutes
+# around each slot. auto_run.py posts a slot once (Buffer publishes it at the exact
+# time) and later starts see it is done and exit.
 on:
   schedule:
-    - cron: "18 0 * * *"    # starts 05:48 IST -> posts  6:00 AM  (Sunrise Brief)
-    - cron: "18 5 * * *"    # starts 10:48 IST -> posts 11:00 AM  (Morning Brief)
-    - cron: "18 12 * * *"   # starts 17:48 IST -> posts  6:00 PM  (Evening Brief)
-    - cron: "16 18 * * *"   # starts 23:46 IST -> posts 11:58 PM  (Night Brief)
+    - cron: "3,18,33,48 23,0,1 * * *"    # Sunrise 6:00 AM IST  (starts 05:33 -> 07:30)
+    - cron: "3,18,33,48 5,6 * * *"       # Morning 11:00 AM IST (starts 10:33 -> 12:30)
+    - cron: "3,18,33,48 12,13 * * *"     # Evening 6:00 PM IST  (starts 17:33 -> 19:30)
+    - cron: "3,18,33,48 18,19 * * *"     # Night 11:58 PM IST   (starts 23:33 -> 01:30)
   workflow_dispatch:        # "Run workflow" button: posts right away
 
 permissions:
@@ -42,7 +43,7 @@ jobs:
           HASHTAGS: ${{ vars.HASHTAGS }}
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            python main.py --wait
+            python auto_run.py
           else
             python main.py
           fi
@@ -55,6 +56,7 @@ jobs:
         run: |
           git config user.name "newsbot"
           git config user.email "newsbot@users.noreply.github.com"
-          git add state/posted.json
+          git add -A state
           git commit -m "Update posted stories" || echo "nothing to commit"
+          git pull --rebase --autostash || true
           git push
