@@ -132,7 +132,7 @@ def schedule_brief(image_path, reel_path, fb_caption, ig_caption, reel_caption, 
             jobs.append(("Facebook post", ch["facebook"], fb_caption, "image", img_id, "{facebook: {type: post}}"))
         if vid_id:
             jobs.append(("Facebook Reel", ch["facebook"], fb_caption, "video", vid_id, "{facebook: {type: reel}}"))
-    if "instagram" in ch:
+    if "instagram" in ch and os.getenv("POST_INSTAGRAM", "0") == "1":  # Facebook only unless POST_INSTAGRAM=1
         if img_id:
             jobs.append(("Instagram post", ch["instagram"], ig_caption, "image", img_id,
                          "{instagram: {type: post, shouldShareToFeed: true}}"))
