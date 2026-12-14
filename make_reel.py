@@ -6,6 +6,14 @@ FONTS = os.path.join(HERE, "fonts")
 def F(name, size): return ImageFont.truetype(os.path.join(FONTS, name), size)
 W, H = 1080, 1920
 
+def pick_track(key):
+    """Choose a track from music/ (mp3, m4a, wav, aac, ogg). Rotates by day and slot. None if the folder has none."""
+    import glob, datetime, zlib
+    files = sorted(sum((glob.glob(os.path.join(HERE, "music", e)) for e in ("*.mp3", "*.m4a", "*.wav", "*.aac", "*.ogg")), []))
+    if not files:
+        return None
+    return files[(datetime.date.today().toordinal() * 4 + zlib.crc32(key.encode())) % len(files)]
+
 def _center(d, y, text, font, fill):
     d.text(((W - d.textlength(text, font=font)) / 2, y), text, font=font, fill=fill)
 
@@ -44,10 +52,14 @@ def build(card_path, out_mp4, label, accent, seconds=15, mood="calm"):
     g.filter(ImageFilter.GaussianBlur(150)).save(glow_png)
     # progress bar
     Image.new("RGBA", (W, 12), tuple(accent) + (255,)).save(bar_png)
-    # music
-    from music import make as make_music
-    make_music(wav, seconds, mood=mood)
+    # music: a track you put in the repo's music/ folder (rotates through them), else a generated pad
+    track = pick_track(os.path.basename(out_mp4))
+    if not track:
+        from music import make as make_music
+        make_music(wav, seconds, mood=mood)
+        track = wav
     s = str(seconds)
+    vol = os.getenv("MUSIC_VOLUME", "0.28")
     cardw = f"1000*(1+0.045*min(1,max(0,(t-1))/{seconds-1}))"
     fc = (
         # glow drifts left-right behind the card
@@ -57,14 +69,14 @@ def build(card_path, out_mp4, label, accent, seconds=15, mood="calm"):
         f"[a][c]overlay=x='(W-w)/2':y='(H-h)/2+30+if(lt(t,1.0),260*pow(1-t,3),0)':eval=frame:format=auto[b];"
         # progress bar sweeps across the bottom
         f"[b][3:v]overlay=x='-W+W*t/{s}':y='H-12':eval=frame:format=auto,format=yuv420p[v];"
-        f"[4:a]volume=0.28,afade=t=in:st=0:d=0.8,afade=t=out:st={seconds-1.5}:d=1.5[a]"
+        f"[4:a]atrim=0:{seconds},asetpts=N/SR/TB,volume={vol},afade=t=in:st=0:d=0.8,afade=t=out:st={seconds-1.5}:d=1.5[a]"
     )
     cmd = ["ffmpeg", "-y", "-loglevel", "error",
            "-loop", "1", "-framerate", "30", "-t", s, "-i", bg_png,
            "-loop", "1", "-framerate", "30", "-t", s, "-i", glow_png,
            "-loop", "1", "-framerate", "30", "-t", s, "-i", card_png,
            "-loop", "1", "-framerate", "30", "-t", s, "-i", bar_png,
-           "-i", wav, "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+           "-stream_loop", "-1", "-i", track, "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
            "-c:a", "aac", "-b:a", "160k", "-t", s, "-movflags", "+faststart", out_mp4]
     subprocess.run(cmd, check=True)
